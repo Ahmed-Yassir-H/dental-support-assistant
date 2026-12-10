@@ -1,0 +1,8 @@
+# Never upload local secrets or build output when deploying from this machine.
+.env*
+!.env.example
+.local
+.claude
+.next
+node_modules
+.git
