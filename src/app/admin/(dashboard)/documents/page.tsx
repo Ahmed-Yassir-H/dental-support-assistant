@@ -1,42 +1,38 @@
-// /admin/documents: the owner's knowledge base. Becomes part of the full
-// dashboard, behind login, in milestone 6.
+// /admin/documents: the owner's knowledge base. The assistant answers only
+// from what is uploaded here.
 import type { Metadata } from "next";
-import { connection } from "next/server";
 import { Suspense } from "react";
-import { ownerAreaEnabled } from "@/lib/auth/owner-guard";
+import { Loading, PageHeader } from "@/components/admin/ui";
+import { requireOwnerPage } from "@/lib/auth/owner-guard";
 import { getDb } from "@/lib/db";
 import { listDocuments } from "@/lib/documents/ingest";
 import { EnvError } from "@/lib/env";
 import { DeleteButton } from "./delete-button";
 import { UploadForm } from "./upload-form";
 
-export const metadata: Metadata = { title: "Documents · Demo Dental Clinic", robots: { index: false } };
+export const metadata: Metadata = { title: "Documents" };
 
 export default function DocumentsPage() {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-4 py-12 sm:px-6">
-      <header className="flex flex-col gap-2">
-        <p className="text-sm font-medium uppercase tracking-wide text-teal-700 dark:text-teal-400">Owner</p>
-        <h1 className="text-3xl font-semibold tracking-tight">Documents</h1>
-      </header>
-      {ownerAreaEnabled() ? (
-        <>
+    <>
+      <PageHeader title="Documents" description="The assistant answers only from these. Deleting one removes it from answers at once." />
+      {/* Everything that needs the session or the database streams in inside Suspense. */}
+      <Suspense fallback={<Loading what="documents" />}>
+        <OwnerOnly>
           <UploadForm />
-          {/* The list reads the database on every request, so it streams in
-              inside Suspense while the rest of the page shows immediately. */}
-          <Suspense fallback={<p className="text-sm text-zinc-500">Loading documents…</p>}>
-            <DocumentList />
-          </Suspense>
-        </>
-      ) : (
-        <p className="text-zinc-600 dark:text-zinc-400">The owner area opens once owner login is added.</p>
-      )}
-    </main>
+          <DocumentList />
+        </OwnerOnly>
+      </Suspense>
+    </>
   );
 }
 
+async function OwnerOnly({ children }: { children: React.ReactNode }) {
+  await requireOwnerPage();
+  return <>{children}</>;
+}
+
 async function DocumentList() {
-  await connection(); // read the database per request, never at build time
 
   let documents;
   try {

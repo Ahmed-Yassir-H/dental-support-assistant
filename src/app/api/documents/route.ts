@@ -1,9 +1,7 @@
 // POST /api/documents: upload one PDF, DOCX or TXT file (form field "file").
-//
-// Try it from a terminal:
-//   curl.exe -F "file=@sample-docs/clinic-info.txt" http://localhost:3000/api/documents
+// Owners only: the request must carry a signed-in owner session cookie.
 import { errorResponse } from "@/lib/api-errors";
-import { assertOwnerRequest } from "@/lib/auth/owner-guard";
+import { requireOwnerApi } from "@/lib/auth/owner-guard";
 import { getDb } from "@/lib/db";
 import { MAX_UPLOAD_BYTES, UploadError } from "@/lib/documents/file-type";
 import { ingestDocument } from "@/lib/documents/ingest";
@@ -11,7 +9,7 @@ import { getEmbedder } from "@/lib/llm/embeddings";
 
 export async function POST(request: Request) {
   try {
-    assertOwnerRequest(request);
+    await requireOwnerApi(request);
 
     // Refuse oversized uploads before reading the body into memory.
     const length = Number(request.headers.get("content-length"));

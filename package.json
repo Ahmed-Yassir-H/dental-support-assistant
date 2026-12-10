@@ -16,6 +16,7 @@
     "check:env": "tsx --conditions=react-server scripts/check-env.ts",
     "db:migrate": "tsx --conditions=react-server scripts/migrate.ts",
     "db:status": "tsx --conditions=react-server scripts/migrate.ts --status",
+    "owner": "tsx --conditions=react-server scripts/owner.ts",
     "sample-docs": "tsx scripts/make-sample-docs.ts",
     "chat:try": "tsx --conditions=react-server scripts/try-chat.ts",
     "prepare": "node scripts/setup-git-hooks.mjs"
@@ -26,6 +27,7 @@
     "mammoth": "1.13.0",
     "next": "16.5.1",
     "openai": "^7.71.0",
+    "qrcode": "1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "^0.0.1",
@@ -38,6 +40,7 @@
     "@next/env": "^16.5.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22.20.7",
+    "@types/qrcode": "1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",

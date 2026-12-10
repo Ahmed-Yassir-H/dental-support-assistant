@@ -103,6 +103,45 @@ export async function rateLimit(db: Db, key: string, limit: number, windowMs: nu
     : { ok: true, retryAfterSeconds: 0 };
 }
 
+/** Reads a counter without adding to it (null if none or expired). */
+async function peek(db: Db, key: string): Promise<(Counter & { updatedAt: number }) | null> {
+  try {
+    const [row] = await timeout(
+      db.query<{ hits: number; reset_at: Date | string; updated_at: Date | string }>(
+        "SELECT hits, reset_at, updated_at FROM rate_limits WHERE key = $1 AND reset_at > now()",
+        [storageKey(key, secret())],
+      ),
+      DB_TIMEOUT_MS,
+    );
+    return row ? { hits: Number(row.hits), resetAt: new Date(row.reset_at).getTime(), updatedAt: new Date(row.updated_at).getTime() } : null;
+  } catch (error) {
+    if (error instanceof EnvError) throw error;
+    warnOnce(error);
+    const entry = memory.get(storageKey(key, secret()));
+    return entry && entry.resetAt > Date.now() ? { ...entry, updatedAt: Date.now() } : null;
+  }
+}
+
+// Per-account login backoff, from the pattern: 5 free tries, then a wait that
+// starts at 30 seconds and doubles each failure up to 15 minutes, remembered
+// for 24 hours. Keyed by the email typed (even if no such account exists), so
+// it reveals nothing. The per-IP limit stays too: backoff alone wouldn't stop
+// one machine trying many different accounts.
+export const loginWaitMs = (failures: number) => (failures < 5 ? 0 : Math.min(15 * 60_000, 30_000 * 2 ** (failures - 5)));
+const failureKey = (email: string) => `login-fail:${email.trim().toLowerCase()}`;
+
+export async function checkLoginBackoff(db: Db, email: string): Promise<RateLimitResult> {
+  const counter = await peek(db, failureKey(email));
+  const wait = counter ? counter.updatedAt + loginWaitMs(counter.hits) - Date.now() : 0;
+  return wait > 0 ? { ok: false, retryAfterSeconds: Math.ceil(wait / 1000) } : { ok: true, retryAfterSeconds: 0 };
+}
+export const recordLoginFailure = (db: Db, email: string) => hit(db, failureKey(email), 24 * 60 * 60_000);
+export async function clearLoginFailures(db: Db, email: string) {
+  const stored = storageKey(failureKey(email), secret());
+  memory.delete(stored);
+  await db.query("DELETE FROM rate_limits WHERE key = $1", [stored]).catch(() => {});
+}
+
 /**
  * The visitor's IP address. On Vercel, x-forwarded-for is set by Vercel itself
  * (a client can't fake it). Behind another host, check how it sets this header.

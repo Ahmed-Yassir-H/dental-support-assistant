@@ -2,6 +2,8 @@
 // anything unexpected gets a generic message, and the details (with secrets
 // removed) go to the server log only.
 import "server-only";
+import { AdminError } from "@/lib/admin/queries";
+import { AuthError } from "@/lib/auth/login";
 import { AccessDenied } from "@/lib/auth/owner-guard";
 import { BookingError } from "@/lib/bookings/service";
 import { ChatError } from "@/lib/chat/service";
@@ -10,11 +12,16 @@ import { EnvError } from "@/lib/env";
 import { redactSecrets } from "@/lib/redact";
 
 export function errorResponse(error: unknown) {
+  if (error instanceof AuthError) {
+    const headers: Record<string, string> = error.retryAfterSeconds ? { "Retry-After": String(error.retryAfterSeconds) } : {};
+    return Response.json({ error: error.message }, { status: error.status, headers });
+  }
   if (
     error instanceof UploadError ||
     error instanceof AccessDenied ||
     error instanceof ChatError ||
-    error instanceof BookingError
+    error instanceof BookingError ||
+    error instanceof AdminError
   ) {
     return Response.json({ error: error.message }, { status: error.status });
   }

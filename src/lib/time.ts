@@ -94,6 +94,12 @@ export function dayLabel(date: string) {
   });
 }
 
+/** "Tue 15 Dec, 9:00 am" in the given time zone. */
+export function dateTimeLabel(instant: Date | string, timeZone: string) {
+  const moment = new Date(instant);
+  return `${dayLabel(localDate(moment, timeZone))}, ${timeLabel(moment, timeZone)}`;
+}
+
 /** "9:00 am" in the clinic's time zone. */
 export function timeLabel(instant: Date, timeZone: string) {
   return instant
