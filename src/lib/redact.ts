@@ -8,7 +8,8 @@ const KEY_PATTERNS: RegExp[] = [
   /gsk_[A-Za-z0-9*]{8,}/g, // Groq
   /sk-ant-[A-Za-z0-9_*-]{8,}/g, // Anthropic
   /sk-[A-Za-z0-9_*-]{8,}/g, // OpenAI and many OpenAI-compatible providers
-  /AIza[0-9A-Za-z_*-]{20,}/g, // Google / Gemini
+  /AIza[0-9A-Za-z_*-]{20,}/g, // Google / Gemini (classic format)
+  /\bAQ\.[0-9A-Za-z_*-]{20,}/g, // Google / Gemini (newer "AQ." format)
   /(postgres(?:ql)?:\/\/[^:/\s]+:)[^@\s]+@/g, // password inside a database URL
 ];
 

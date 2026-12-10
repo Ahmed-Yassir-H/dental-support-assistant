@@ -14,7 +14,7 @@ fi
 
 # 2. No key-shaped strings in the staged files. Prints file names only, never
 #    the matching text, so the secret doesn't end up in your terminal history.
-key_pattern='gsk_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,}|postgres(ql)?://[A-Za-z0-9_.-]+:[^@<>[:space:]]{6,}@'
+key_pattern='gsk_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,}|AQ\.[0-9A-Za-z_-]{30,}|postgres(ql)?://[A-Za-z0-9_.-]+:[^@<>[:space:]]{6,}@'
 leaky=$(git grep --cached -I -l -E "$key_pattern" -- . ':!package-lock.json')
 if [ -n "$leaky" ]; then
   echo "pre-commit: blocked. These staged files contain something that looks like a key or password:"

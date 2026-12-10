@@ -5,6 +5,7 @@ import { redactSecrets } from "@/lib/redact";
 // looks like a real key (the pre-commit hook would rightly block it).
 const fakeGroqKey = "gsk_" + "A1b2C3d4".repeat(4);
 const fakeOpenAiKey = "sk-" + "proj".repeat(6);
+const fakeGeminiKey = "AQ." + "Ab8xYz12".repeat(5);
 
 describe("redactSecrets", () => {
   it("removes known secret values", () => {
@@ -18,6 +19,7 @@ describe("redactSecrets", () => {
     expect(out).not.toContain(fakeGroqKey);
     expect(out).not.toContain("sk-abc1");
     expect(redactSecrets(fakeOpenAiKey)).toBe("[redacted]");
+    expect(redactSecrets(`gemini key ${fakeGeminiKey} end`)).toBe("gemini key [redacted] end");
   });
 
   it("hides only the password inside a database URL", () => {

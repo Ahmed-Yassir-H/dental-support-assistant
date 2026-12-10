@@ -23,6 +23,31 @@ export function getSql() {
   return cached.sql;
 }
 
+/**
+ * The small set of database operations the app's features use. Feature code
+ * takes a `Db` as a parameter instead of importing the Neon driver directly,
+ * so tests can pass in a real Postgres running inside the test process
+ * (PGlite) and check actual rows, with no network or account needed.
+ */
+export type Query = { text: string; params?: unknown[] };
+export interface Db {
+  /** Runs one parameterized query ($1, $2...) and returns its rows. */
+  query<T = Record<string, unknown>>(text: string, params?: unknown[]): Promise<T[]>;
+  /** Runs several queries as one transaction: all succeed, or none are applied. */
+  transaction(queries: Query[]): Promise<void>;
+}
+
+export function getDb(): Db {
+  const sql = getSql();
+  return {
+    query: async <T>(text: string, params: unknown[] = []) => (await sql.query(text, params)) as T[],
+    transaction: async (queries) => {
+      // Neon sends the whole list in one request and runs it in one transaction.
+      await sql.transaction(queries.map((q) => sql.query(q.text, q.params ?? [])));
+    },
+  };
+}
+
 /** Host and database name only, for log messages. Never the user or password. */
 export function describeDatabase(url: string) {
   try {

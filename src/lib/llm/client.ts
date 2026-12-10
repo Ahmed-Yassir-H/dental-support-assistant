@@ -24,7 +24,8 @@ export function getChatModel() {
 export function getEmbeddingModel() {
   const emb = requireFeature(getEnv().embeddings, "Embeddings");
   return {
-    client: new OpenAI({ baseURL: emb.baseURL, apiKey: emb.apiKey, maxRetries: 2, timeout: 30_000 }),
+    // Free tiers rate-limit bursts (HTTP 429); the SDK waits and retries.
+    client: new OpenAI({ baseURL: emb.baseURL, apiKey: emb.apiKey, maxRetries: 4, timeout: 30_000 }),
     model: emb.model,
     dimensions: emb.dimensions,
     provider: emb.provider,
