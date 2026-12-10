@@ -19,8 +19,6 @@ export default function Home() {
       </header>
 
       <ChatWindow />
-
-      <p className="text-sm text-zinc-500">Booking an appointment in the chat is coming soon.</p>
     </main>
   );
 }

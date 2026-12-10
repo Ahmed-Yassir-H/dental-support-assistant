@@ -20,8 +20,10 @@ function fakeModel(...replies: (object | Error)[]) {
   return { completeJson, prompts };
 }
 
+// Midday at the clinic on Thu 10 Dec 2026 (the prompt shows the clinic's local date).
+const TODAY = new Date("2026-12-10T17:00:00Z");
 const ask = (completeJson: CompleteJson) =>
-  decideReply({ message: "q", history: [], passages, completeJson, today: new Date("2026-12-10") });
+  decideReply({ message: "q", history: [], passages, completeJson, today: TODAY });
 
 describe("quoteIsInPassage", () => {
   it("accepts real quotes despite case, curly quotes, spacing and '...'", () => {
@@ -79,6 +81,22 @@ describe("decideReply", () => {
     expect(await ask(fakeModel({ intent: "human", answerable: false }).completeJson)).toMatchObject({ outcome: "handoff", ticket: "requested_human" });
     expect(await ask(fakeModel({ intent: "booking", answerable: false }).completeJson)).toMatchObject({ outcome: "booking", ticket: null });
     expect(await ask(fakeModel({ intent: "smalltalk", answerable: false, answer: "Hi! How can I help?" }).completeJson)).toMatchObject({ outcome: "smalltalk", reply: "Hi! How can I help?" });
+  });
+
+  it("turns a booking request into a pre-filled form, keeping only usable hints", async () => {
+    const d = await ask(fakeModel({ intent: "booking", answerable: false, booking: { action: "new", service: "Professional cleaning", date: "2026-12-15" } }).completeJson);
+    expect(d).toMatchObject({ outcome: "booking", reply: REPLIES.booking, booking: { serviceId: "cleaning", date: "2026-12-15" } });
+
+    const vague = await ask(fakeModel({ intent: "booking", answerable: false, booking: { action: "new", service: "laser tattoo", date: "2027-06-01" } }).completeJson);
+    expect(vague.booking).toEqual({ serviceId: null, date: null }); // unknown service, date too far ahead
+
+    const broken = await ask(fakeModel({ intent: "booking", answerable: false, booking: "tomorrow please" }).completeJson);
+    expect(broken.outcome).toBe("booking"); // a malformed hint is ignored, not an error
+  });
+
+  it("passes requests to move or cancel an appointment to a person", async () => {
+    const d = await ask(fakeModel({ intent: "booking", answerable: false, booking: { action: "change", service: null, date: null } }).completeJson);
+    expect(d).toMatchObject({ outcome: "handoff", reply: REPLIES.bookingChange, ticket: "requested_human" });
   });
 
   it("falls back to a polite error when the model is unavailable", async () => {

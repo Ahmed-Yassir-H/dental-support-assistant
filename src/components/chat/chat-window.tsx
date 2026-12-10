@@ -5,6 +5,8 @@
 // WHOLE answer (are its quotes really in the documents?) before anyone sees
 // it, so there's nothing safe to show until that check is done.
 import { useEffect, useRef, useState } from "react";
+import { Turnstile, TURNSTILE_SITE_KEY } from "../turnstile";
+import { BookingForm, type BookingPrefill } from "./booking-form";
 import { ContactForm } from "./contact-form";
 
 type Citation = { position: number; documentName: string; page: number | null; quote: string };
@@ -15,6 +17,7 @@ type Message = {
   outcome?: string | null;
   citations?: Citation[];
   ticket?: { id: string; contactGiven: boolean } | null;
+  booking?: BookingPrefill;
 };
 
 const SUGGESTIONS = ["What are your opening hours?", "How much is teeth whitening?", "Do you see children?"];
@@ -25,20 +28,30 @@ export function ChatWindow() {
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Where the booking form is open: under a reply (its id), at the end ("new"), or closed. */
+  const [bookingAt, setBookingAt] = useState<number | string | null>(null);
+  const [bookingPrefill, setBookingPrefill] = useState<BookingPrefill | undefined>();
+  /** The bot check is needed once, when a new conversation starts. */
+  const [hasConversation, setHasConversation] = useState(false);
+  const [chatToken, setChatToken] = useState<string | null>(null);
+  const [chatAttempt, setChatAttempt] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
 
   // Load this visitor's earlier conversation (the server finds it via cookie).
   useEffect(() => {
     fetch("/api/chat")
       .then((r) => (r.ok ? r.json() : { messages: [] }))
-      .then((data: { messages: Message[] }) => setMessages((current) => (current.length ? current : data.messages)))
+      .then((data: { messages: Message[] }) => {
+        setMessages((current) => (current.length ? current : data.messages));
+        if (data.messages.length) setHasConversation(true);
+      })
       .catch(() => {});
   }, []);
 
   // Keep the newest message in view.
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
-  }, [messages, sending]);
+  }, [messages, sending, bookingAt]);
 
   async function send(text: string) {
     const message = text.trim();
@@ -51,15 +64,22 @@ export function ChatWindow() {
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message }),
+        body: JSON.stringify({ message, ...(hasConversation ? {} : { turnstileToken: chatToken }) }),
       });
       const data = await response.json().catch(() => ({}));
+      if (!hasConversation) setChatAttempt((n) => n + 1); // tokens work once
       if (!response.ok) {
         setError(data.error ?? "Something went wrong. Please try again.");
         setInput(message);
         setMessages((m) => m.slice(0, -1));
       } else {
-        setMessages((m) => [...m, data.reply]);
+        const reply: Message = data.reply;
+        setHasConversation(true);
+        setMessages((m) => [...m, reply]);
+        if (reply.outcome === "booking" && reply.booking) {
+          setBookingPrefill(reply.booking);
+          setBookingAt(reply.id);
+        }
       }
     } catch {
       setError("Couldn't reach the server. Check your connection and try again.");
@@ -74,24 +94,54 @@ export function ChatWindow() {
     await fetch("/api/chat", { method: "DELETE" }).catch(() => {});
     setMessages([]);
     setError(null);
+    setBookingAt(null);
+    setHasConversation(false);
   }
+
+  function openBooking() {
+    setBookingPrefill(undefined);
+    setBookingAt("new");
+  }
+
+  function booked(confirmation: string) {
+    setMessages((m) => [...m, { id: `booked-${Date.now()}`, role: "assistant", content: confirmation, outcome: "booking" }]);
+    setBookingAt(null);
+  }
+
+  const bookingForm = (
+    <BookingForm key={String(bookingAt)} prefill={bookingPrefill} onBooked={booked} onClose={() => setBookingAt(null)} />
+  );
 
   const markContactGiven = (ticketId: string) =>
     setMessages((m) => m.map((msg) => (msg.ticket?.id === ticketId ? { ...msg, ticket: { id: ticketId, contactGiven: true } } : msg)));
 
   return (
     <section aria-label="Chat with our assistant" className="flex flex-col overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800">
-      <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
-        <h2 className="font-medium">Ask our assistant</h2>
-        {messages.length > 0 && (
-          <button type="button" onClick={startOver} className="text-sm text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200">
-            New conversation
+      <div className="flex items-center justify-between gap-2 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
+        <h2 className="whitespace-nowrap font-medium">Ask our assistant</h2>
+        <div className="flex items-center gap-3">
+          {messages.length > 0 && (
+            <button
+              type="button"
+              onClick={startOver}
+              aria-label="Start a new conversation"
+              className="whitespace-nowrap text-sm text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
+            >
+              New chat
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={openBooking}
+            className="whitespace-nowrap rounded-lg border border-teal-700 px-3 py-1 text-sm font-medium text-teal-700 hover:bg-teal-50 dark:text-teal-400 dark:hover:bg-teal-950"
+          >
+            Book a visit
           </button>
-        )}
+        </div>
       </div>
 
       <div ref={listRef} role="log" aria-live="polite" className="flex h-[26rem] flex-col gap-4 overflow-y-auto px-4 py-4">
-        {messages.length === 0 && (
+        {messages.length === 0 && bookingAt === null && (
           <div className="m-auto flex max-w-sm flex-col items-center gap-3 text-center">
             <p className="text-sm text-zinc-600 dark:text-zinc-400">
               Ask about opening hours, treatments, prices or policies. Answers come only from the clinic&apos;s documents.
@@ -140,9 +190,12 @@ export function ChatWindow() {
                 ) : (
                   <ContactForm ticketId={m.ticket.id} onSaved={() => markContactGiven(m.ticket!.id)} />
                 ))}
+              {bookingAt === m.id && bookingForm}
             </div>
           ),
         )}
+
+        {bookingAt === "new" && bookingForm}
 
         {sending && (
           <div className="self-start rounded-2xl rounded-bl-sm bg-zinc-100 px-4 py-2 text-sm text-zinc-500 dark:bg-zinc-900" aria-label="Assistant is typing">
@@ -163,6 +216,7 @@ export function ChatWindow() {
         className="flex flex-col gap-2 border-t border-zinc-200 p-3 dark:border-zinc-800"
       >
         {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
+        {!hasConversation && TURNSTILE_SITE_KEY && <Turnstile action="chat" onToken={setChatToken} resetKey={chatAttempt} />}
         <div className="flex gap-2">
           <label htmlFor="chat-input" className="sr-only">Your question</label>
           <input

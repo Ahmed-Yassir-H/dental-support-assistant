@@ -8,7 +8,7 @@ import "server-only";
 import type { Db } from "@/lib/db";
 import type { CompleteJson } from "@/lib/llm/chat";
 import { EmbeddingError, type EmbedFn } from "@/lib/llm/embeddings";
-import { decideReply, REPLIES, type Decision, type Outcome } from "@/lib/rag/answer";
+import { decideReply, REPLIES, type BookingHint, type Decision, type Outcome } from "@/lib/rag/answer";
 import type { HistoryTurn } from "@/lib/rag/prompt";
 import { retrievePassages, type Passage } from "@/lib/rag/retrieve";
 
@@ -35,6 +35,8 @@ export type ChatMessageView = {
   citations: ChatCitation[];
   /** For replies that opened a ticket: its id, and whether contact details were left. */
   ticket: { id: string; contactGiven: boolean } | null;
+  /** Only on a live booking reply: what to pre-fill in the booking form. */
+  booking?: BookingHint;
 };
 
 type Deps = { db: Db; embed: EmbedFn; completeJson: CompleteJson };
@@ -126,6 +128,7 @@ export async function sendMessage(input: { conversationId?: string; message: str
     outcome: decision.outcome,
     citations: decision.citations.map((c, i) => ({ position: i + 1, documentName: c.documentName, page: c.page, quote: c.quote })),
     ticket: saved.ticket_id ? { id: saved.ticket_id, contactGiven: false } : null,
+    ...(decision.booking ? { booking: decision.booking } : {}),
   };
   return { conversationId, isNew, reply };
 }

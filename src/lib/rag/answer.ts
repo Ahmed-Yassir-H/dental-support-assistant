@@ -12,7 +12,9 @@
 // match scored 0.59. So the score is recorded (to tune later), not used as a gate.
 import "server-only";
 import { z } from "zod";
+import { CLINIC, findService } from "@/lib/clinic";
 import { LlmError, type ChatMessage, type CompleteJson } from "@/lib/llm/chat";
+import { addDays, isIsoDate, localDate } from "@/lib/time";
 import { systemPrompt, userPrompt, type HistoryTurn } from "./prompt";
 import type { Passage } from "./retrieve";
 
@@ -21,8 +23,9 @@ export const REPLIES = {
     "I'm not sure about that, and I'd rather not guess. I've passed your question to our team. Leave your email or phone number below and they'll get back to you.",
   handoff:
     "Of course. I've let our team know you'd like to talk to someone. Leave your email or phone number below and they'll contact you.",
-  booking:
-    "Booking right here in the chat is coming soon. Until then, I can answer questions about our treatments, prices, opening hours and policies.",
+  booking: "Happy to help you book. Choose a service and a time below.",
+  bookingChange:
+    "Our team can move or cancel your appointment. I've passed your request on. Leave your email or phone number below and they'll contact you.",
   smalltalk: "Hello! I can answer questions about our treatments, prices, opening hours and policies.",
   error: "Sorry, I'm having trouble answering right now. Please try again in a minute.",
 };
@@ -32,17 +35,39 @@ export const ModelReply = z.object({
   answerable: z.boolean(),
   answer: z.string().max(3000).default(""),
   citations: z.array(z.object({ passage: z.number().int(), quote: z.string().max(600) })).max(8).default([]),
+  // Optional and forgiving: a bad booking hint is ignored, never an error.
+  booking: z
+    .object({
+      action: z.enum(["new", "change"]).catch("new"),
+      service: z.string().nullish().catch(null),
+      date: z.string().nullish().catch(null),
+    })
+    .nullish()
+    .catch(null),
 });
 type ModelReply = z.infer<typeof ModelReply>;
 
 export type Outcome = "answered" | "not_confident" | "handoff" | "smalltalk" | "booking" | "error";
 export type Citation = { passage: number; chunkId: number; documentName: string; page: number | null; quote: string };
+/** What the model heard in a booking request, to pre-fill the form. The customer still chooses. */
+export type BookingHint = { serviceId: string | null; date: string | null };
+
 export type Decision = {
   outcome: Outcome;
   reply: string;
   citations: Citation[];
   ticket: null | "not_confident" | "requested_human";
+  booking?: BookingHint;
 };
+
+/** Keeps only hints we can use: a real service, and a date in the booking window. */
+export function bookingHint(raw: ModelReply["booking"], today: Date): BookingHint {
+  const service = findService(raw?.service ?? null);
+  const first = localDate(today, CLINIC.timeZone);
+  const last = addDays(first, CLINIC.bookingHorizonDays);
+  const date = isIsoDate(raw?.date) && raw.date >= first && raw.date <= last ? raw.date : null;
+  return { serviceId: service?.id ?? null, date };
+}
 
 /** Lowercase, straight quotes, single spaces, no surrounding punctuation or "...". */
 export function normalizeForQuote(text: string) {
@@ -112,7 +137,17 @@ export async function decideReply(input: {
         return { outcome: "smalltalk", reply: text && text.length <= 300 ? text : REPLIES.smalltalk, citations: [], ticket: null };
       }
       case "booking":
-        return { outcome: "booking", reply: REPLIES.booking, citations: [], ticket: null };
+        // Moving or cancelling needs a person (we'd have to check who they are).
+        if (reply.booking?.action === "change") {
+          return { outcome: "handoff", reply: REPLIES.bookingChange, citations: [], ticket: "requested_human" };
+        }
+        return {
+          outcome: "booking",
+          reply: REPLIES.booking,
+          citations: [],
+          ticket: null,
+          booking: bookingHint(reply.booking, input.today ?? new Date()),
+        };
       case "human":
         return { outcome: "handoff", reply: REPLIES.handoff, citations: [], ticket: "requested_human" };
     }

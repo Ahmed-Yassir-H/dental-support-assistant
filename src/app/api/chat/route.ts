@@ -5,6 +5,7 @@
 //
 // The conversation id lives in an HttpOnly cookie (see lib/chat/cookie.ts).
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { errorResponse } from "@/lib/api-errors";
 import { CONVERSATION_COOKIE, CONVERSATION_COOKIE_OPTIONS } from "@/lib/chat/cookie";
 import { ChatError, findConversation, loadHistory, sendMessage } from "@/lib/chat/service";
@@ -13,6 +14,7 @@ import { getJsonCompleter } from "@/lib/llm/chat";
 import { getEmbedder } from "@/lib/llm/embeddings";
 import { clientIp, rateLimit } from "@/lib/security/rate-limit";
 import { isSameOrigin } from "@/lib/security/same-origin";
+import { turnstileProblem, verifyTurnstile } from "@/lib/security/turnstile";
 
 const MAX_BODY_BYTES = 8 * 1024;
 
@@ -43,17 +45,27 @@ export async function POST(request: Request) {
     }
     const raw = await request.text();
     if (raw.length > MAX_BODY_BYTES) throw new ChatError("Message too long.", 413);
-    let message: unknown;
+    let body: { message?: unknown; turnstileToken?: unknown };
     try {
-      message = (JSON.parse(raw) as { message?: unknown }).message;
+      body = JSON.parse(raw);
     } catch {
       throw new ChatError('Send JSON like {"message": "..."}.', 400);
     }
-    if (typeof message !== "string") throw new ChatError('Send JSON like {"message": "..."}.', 400);
+    if (typeof body.message !== "string") throw new ChatError('Send JSON like {"message": "..."}.', 400);
 
+    // Bot check once per conversation: only when starting a new one.
     const cookieStore = await cookies();
+    const conversationId = await findConversation(db, cookieStore.get(CONVERSATION_COOKIE)?.value);
+    if (!conversationId) {
+      const check = await verifyTurnstile(body.turnstileToken, "chat", ip);
+      if (!check.ok) {
+        const problem = turnstileProblem(check.reason);
+        return Response.json({ error: problem.message, turnstile: check.reason }, { status: problem.status });
+      }
+    }
+
     const result = await sendMessage(
-      { conversationId: cookieStore.get(CONVERSATION_COOKIE)?.value, message },
+      { conversationId: conversationId ?? undefined, message: body.message },
       { db, embed: getEmbedder(), completeJson: getJsonCompleter() },
     );
     if (result.isNew) cookieStore.set(CONVERSATION_COOKIE, result.conversationId, CONVERSATION_COOKIE_OPTIONS);
@@ -64,6 +76,7 @@ export async function POST(request: Request) {
 }
 
 export async function GET() {
+  await connection(); // per request, never at build time (keep outside try/catch)
   try {
     const db = getDb();
     const conversationId = await findConversation(db, (await cookies()).get(CONVERSATION_COOKIE)?.value);

@@ -4,12 +4,15 @@
 // Rule order matters (lesson from the "Server-side LLM JSON call" pattern):
 // the most important rule, "only use the passages", comes first.
 import { CLINIC } from "@/lib/clinic";
+import { dayLabel, localDate } from "@/lib/time";
 import type { Passage } from "./retrieve";
 
 export type HistoryTurn = { role: "customer" | "assistant"; content: string };
 
 export function systemPrompt(today: Date) {
-  return `You are the virtual receptionist of ${CLINIC.name}, a dental clinic. Today is ${today.toISOString().slice(0, 10)}.
+  const services = CLINIC.services.map((s) => `"${s.name}"`).join(", ");
+  const date = localDate(today, CLINIC.timeZone);
+  return `You are the virtual receptionist of ${CLINIC.name}, a dental clinic. Today is ${dayLabel(date)} (${date}).
 You answer customers' questions using ONLY the numbered passages from the clinic's documents that come with each message.
 
 Rules:
@@ -25,9 +28,14 @@ Rules:
    - "human": asks to talk to a person, a dentist or the staff
    - "smalltalk": a greeting, thanks or goodbye with no question in it
    For "smalltalk", "answer" is one short friendly sentence offering help, with no facts about the clinic. For "booking" and "human", leave "answer" empty.
+8. For "booking", also fill "booking":
+   - "action": "new" to make an appointment, "change" to move or cancel one
+   - "service": exactly one of ${services}, or null if the customer didn't say
+   - "date": the day they asked for as YYYY-MM-DD (work out "next Tuesday" from today's date), or null
+   For every other intent, "booking" is null.
 
 Reply with ONLY this JSON object:
-{"intent": "question" | "booking" | "human" | "smalltalk", "answerable": true | false, "answer": "...", "citations": [{"passage": 1, "quote": "..."}]}`;
+{"intent": "question" | "booking" | "human" | "smalltalk", "answerable": true | false, "answer": "...", "citations": [{"passage": 1, "quote": "..."}], "booking": null | {"action": "new" | "change", "service": "..." | null, "date": "YYYY-MM-DD" | null}}`;
 }
 
 export function userPrompt(passages: Passage[], history: HistoryTurn[], message: string) {
