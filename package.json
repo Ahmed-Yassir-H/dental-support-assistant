@@ -18,6 +18,7 @@
     "db:status": "tsx --conditions=react-server scripts/migrate.ts --status",
     "owner": "tsx --conditions=react-server scripts/owner.ts",
     "sample-docs": "tsx scripts/make-sample-docs.ts",
+    "sample-docs:load": "tsx --conditions=react-server scripts/load-sample-docs.ts",
     "chat:try": "tsx --conditions=react-server scripts/try-chat.ts",
     "eval": "tsx --conditions=react-server eval/run.ts",
     "prepare": "node scripts/setup-git-hooks.mjs"

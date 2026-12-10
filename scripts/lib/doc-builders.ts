@@ -24,11 +24,17 @@ export function buildDocx(paragraphs: Paragraph[], contentTypes = CONTENT_TYPES)
     .join("");
   const document = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}</w:body></w:document>`;
-  return zipSync({
-    "[Content_Types].xml": strToU8(contentTypes),
-    "_rels/.rels": strToU8(ROOT_RELS),
-    "word/document.xml": strToU8(document),
-  });
+  // A fixed timestamp: ZIP files record each entry's time, so without this the
+  // same text gave different bytes on every run and was uploaded twice
+  // (duplicate detection compares file contents).
+  return zipSync(
+    {
+      "[Content_Types].xml": strToU8(contentTypes),
+      "_rels/.rels": strToU8(ROOT_RELS),
+      "word/document.xml": strToU8(document),
+    },
+    { mtime: new Date("2026-01-01T00:00:00Z") },
+  );
 }
 
 function wrap(line: string, width: number): string[] {
