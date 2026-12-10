@@ -17,6 +17,7 @@
     "db:migrate": "tsx --conditions=react-server scripts/migrate.ts",
     "db:status": "tsx --conditions=react-server scripts/migrate.ts --status",
     "sample-docs": "tsx scripts/make-sample-docs.ts",
+    "chat:try": "tsx --conditions=react-server scripts/try-chat.ts",
     "prepare": "node scripts/setup-git-hooks.mjs"
   },
   "dependencies": {

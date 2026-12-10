@@ -1,3 +1,7 @@
 # Shell scripts must keep Unix line endings, or Git Bash fails with "\r: command not found".
 .githooks/* text eol=lf
 *.sh text eol=lf
+# PDFs and Word files are binary: never convert their line endings (it would
+# shift the byte offsets a PDF relies on and corrupt it).
+*.pdf binary
+*.docx binary

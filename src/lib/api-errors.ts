@@ -3,12 +3,13 @@
 // removed) go to the server log only.
 import "server-only";
 import { AccessDenied } from "@/lib/auth/owner-guard";
+import { ChatError } from "@/lib/chat/service";
 import { UploadError } from "@/lib/documents/file-type";
 import { EnvError } from "@/lib/env";
 import { redactSecrets } from "@/lib/redact";
 
 export function errorResponse(error: unknown) {
-  if (error instanceof UploadError || error instanceof AccessDenied) {
+  if (error instanceof UploadError || error instanceof AccessDenied || error instanceof ChatError) {
     return Response.json({ error: error.message }, { status: error.status });
   }
   if (error instanceof EnvError) {
