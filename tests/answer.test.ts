@@ -32,6 +32,12 @@ describe("quoteIsInPassage", () => {
     expect(quoteIsInPassage("“Teeth   whitening in the clinic…$350.”", text)).toBe(true);
     expect(quoteIsInPassage("$350", text)).toBe(true);
   });
+  it("accepts quotes written with look-alike hyphens and spaces (found by the evaluation)", () => {
+    const text = "The clinic is on the ground floor, with step-free access and an accessible toilet.";
+    expect(quoteIsInPassage("with step‑free access", text)).toBe(true); // non-breaking hyphen
+    expect(quoteIsInPassage("ground floor, with step-free", text)).toBe(true); // narrow no-break space
+  });
+
   it("rejects invented or trivial quotes", () => {
     const text = "We see children from their first birthday.";
     expect(quoteIsInPassage("We see children from age three", text)).toBe(false);
@@ -50,6 +56,16 @@ describe("decideReply", () => {
     const d = await ask(completeJson);
     expect(d).toMatchObject({ outcome: "answered", reply: "Whitening costs $350.", ticket: null });
     expect(d.citations).toEqual([{ passage: 1, chunkId: 11, documentName: "prices.docx", page: null, quote: "in one visit: $350" }]);
+  });
+
+  it("stores the answer with plain spaces and hyphens", async () => {
+    const { completeJson } = fakeModel({
+      intent: "question",
+      answerable: true,
+      answer: "Open Monday‑Friday; ask Lena Park.",
+      citations: [{ passage: 1, quote: "in one visit: $350" }],
+    });
+    expect((await ask(completeJson)).reply).toBe("Open Monday-Friday; ask Lena Park.");
   });
 
   it("gives the model one chance to fix an invented quote, then answers", async () => {

@@ -69,9 +69,21 @@ export function bookingHint(raw: ModelReply["booking"], today: Date): BookingHin
   return { serviceId: service?.id ?? null, date };
 }
 
-/** Lowercase, straight quotes, single spaces, no surrounding punctuation or "...". */
-export function normalizeForQuote(text: string) {
+/**
+ * Models sometimes write typographic look-alikes: a non-breaking hyphen
+ * (U+2011) in "step‑free", a narrow no-break space (U+202F) in "Lena Park".
+ * They look identical but don't match the document's plain characters, which
+ * made the grounding check reject correct answers (found by the evaluation).
+ */
+export function plainTypography(text: string) {
   return text
+    .replace(/[    ]/g, " ") // no-break / thin spaces
+    .replace(/[‐‑‒–—−]/g, "-"); // hyphens, dashes, minus
+}
+
+/** Lowercase, plain characters, single spaces, no surrounding punctuation or "...". */
+export function normalizeForQuote(text: string) {
+  return plainTypography(text)
     .toLowerCase()
     .replace(/[‘’]/g, "'")
     .replace(/[“”]/g, '"')
@@ -133,7 +145,7 @@ export async function decideReply(input: {
 
     switch (reply.intent) {
       case "smalltalk": {
-        const text = reply.answer.trim();
+        const text = plainTypography(reply.answer).trim();
         return { outcome: "smalltalk", reply: text && text.length <= 300 ? text : REPLIES.smalltalk, citations: [], ticket: null };
       }
       case "booking":
@@ -154,7 +166,7 @@ export async function decideReply(input: {
 
     if (!reply.answerable) break;
     const checked = checkCitations(reply, input.passages);
-    if (checked.ok) return { outcome: "answered", reply: reply.answer.trim(), citations: checked.citations, ticket: null };
+    if (checked.ok) return { outcome: "answered", reply: plainTypography(reply.answer).trim(), citations: checked.citations, ticket: null };
 
     // Show the model its mistake once, then give up rather than risk a wrong answer.
     messages.push(
