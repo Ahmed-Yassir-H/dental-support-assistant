@@ -39,6 +39,19 @@ export type ChatMessageView = {
   booking?: BookingHint;
 };
 
+/**
+ * What the customer's browser receives: everything except the sources.
+ * Every answer is still checked against its sources before it's shown, and
+ * they're saved for the clinic's dashboard; patients just don't need them
+ * (file names and quotes made the chat look cluttered and technical).
+ */
+export type CustomerMessage = Omit<ChatMessageView, "citations">;
+export function forCustomer(message: ChatMessageView): CustomerMessage {
+  const visible: Partial<ChatMessageView> = { ...message };
+  delete visible.citations;
+  return visible as CustomerMessage;
+}
+
 type Deps = { db: Db; embed: EmbedFn; completeJson: CompleteJson };
 
 /** The conversation for this cookie value, or null if it doesn't exist. */

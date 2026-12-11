@@ -23,7 +23,7 @@ const FEATURES: { icon: IconName; title: string; text: string }[] = [
   {
     icon: "document",
     title: "Never guesses",
-    text: "Every answer quotes the line from your documents it came from. If the answer isn't there, it says so.",
+    text: "Every answer is checked against your documents before the patient sees it. If the answer isn't there, it says so and passes the question to your staff.",
   },
   {
     icon: "globe",
@@ -55,6 +55,10 @@ const FAQ = [
   {
     q: "Will it give medical advice?",
     a: "No. It only answers from your documents, and medical questions are passed to your team. The chat reminds patients to call 999 in an emergency.",
+  },
+  {
+    q: "Do patients see our documents?",
+    a: "No. Patients only see a short, friendly answer. The exact line each answer came from is shown to your staff in the dashboard, so you can always check it.",
   },
   {
     q: "What happens when it doesn't know the answer?",
@@ -91,15 +95,6 @@ function Bubble({ from, children }: { from: "patient" | "assistant"; children: R
     <div className="max-w-[85%] self-end rounded-2xl rounded-br-sm bg-teal-700 px-4 py-2 text-sm text-white">{children}</div>
   ) : (
     <div className="max-w-[90%] self-start rounded-2xl rounded-bl-sm bg-zinc-100 px-4 py-2 text-sm dark:bg-zinc-900">{children}</div>
-  );
-}
-
-function Source({ doc, quote }: { doc: string; quote: string }) {
-  return (
-    <p className="-mt-1 pl-1 text-xs text-zinc-600 dark:text-zinc-400">
-      <span className="font-medium text-zinc-700 dark:text-zinc-300">Source: {doc}</span>
-      <q className="mt-0.5 block border-l-2 border-teal-600 pl-2 italic">{quote}</q>
-    </p>
   );
 }
 
@@ -175,11 +170,9 @@ export default function ForClinics() {
             <figure aria-label="Example conversation" className="flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
               <Bubble from="patient">Berapa harga scaling?</Bubble>
               <Bubble from="assistant">Scaling dan polishing berharga RM 150 dan mengambil masa kira-kira 45 minit.</Bubble>
-              <Source doc="services-and-prices.docx" quote="Scaling and polishing: RM 150. It takes about 45 minutes." />
               <Bubble from="patient">Do you open on Sunday?</Bubble>
               <Bubble from="assistant">We&apos;re closed on Sundays and public holidays. On Saturdays we&apos;re open 9:00 am to 5:00 pm.</Bubble>
-              <Source doc="clinic-info.txt" quote="Sunday and public holidays: closed." />
-              <figcaption className="pt-1 text-center text-xs text-zinc-500">Every answer shows where it came from.</figcaption>
+              <figcaption className="pt-1 text-center text-xs text-zinc-500">Every answer is checked against your documents before the patient sees it.</figcaption>
             </figure>
           </div>
         </section>
@@ -245,7 +238,7 @@ export default function ForClinics() {
               <div className="flex flex-col gap-6">
                 <figure className="flex flex-col gap-3">
                   <Image src={conversationShot} alt="A conversation in the dashboard, each answer with its source" className="rounded-xl border border-zinc-200 shadow-sm dark:border-zinc-800" sizes="(min-width: 1024px) 560px, 100vw" />
-                  <figcaption className="text-sm text-zinc-600 dark:text-zinc-400">Every answer keeps its source, so you can always check it.</figcaption>
+                  <figcaption className="text-sm text-zinc-600 dark:text-zinc-400">Your team sees the exact line behind every answer. Patients just get a clean reply.</figcaption>
                 </figure>
                 <figure className="flex flex-col gap-3">
                   <Image src={unansweredShot} alt="The list of questions patients asked that the documents don't answer" className="rounded-xl border border-zinc-200 shadow-sm dark:border-zinc-800" sizes="(min-width: 1024px) 560px, 100vw" />

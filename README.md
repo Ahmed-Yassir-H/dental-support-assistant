@@ -3,22 +3,22 @@
 [![CI](https://github.com/Ahmed-Yassir-H/dental-support-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/Ahmed-Yassir-H/dental-support-assistant/actions/workflows/ci.yml)
 
 An AI front desk for dental clinics in Malaysia. It answers patients **only
-from the clinic's own documents**, in Bahasa Malaysia, English or Chinese,
-shows the exact passage each answer comes from, says "I'm not sure" and hands
-the question to a person when the documents don't cover it, and books
-appointments inside the chat.
+from the clinic's own documents**, in Bahasa Malaysia, English or Chinese. It
+checks every answer against the exact passage it comes from (staff see that
+passage in the dashboard; patients just get a clean reply), says "I'm not
+sure" and hands the question to a person when the documents don't cover it,
+and books appointments inside the chat.
 
 **Live demo:** https://dental-support-assistant.vercel.app (a fictional clinic
 in Kuala Lumpur) · **For clinic owners:** https://dental-support-assistant.vercel.app/for-clinics
 
-![The demo clinic's page: a question in Bahasa Malaysia answered with its source, and a question the documents don't cover handed to the team](docs/screenshots/home.png)
+![The demo clinic's page: a question in Bahasa Malaysia answered, and a question the documents don't cover handed to the team](docs/screenshots/home.png)
 
 ## What it does
 
 **For visitors**
 - Ask about hours, prices, treatments and policies, in Bahasa Malaysia,
-  English or Chinese. The reply comes back in the same language, and every
-  answer quotes its source document (and page, for PDFs).
+  English or Chinese. The reply comes back in the same language.
 - Questions the documents don't answer get an honest "I'm not sure", and the
   visitor can leave an email or phone number for the team.
 - Book a visit in the chat. Only free times are offered, and the database
@@ -26,7 +26,8 @@ in Kuala Lumpur) · **For clinic owners:** https://dental-support-assistant.verc
 
 **For the clinic owner** (password login, optional two-step codes)
 - Upload PDF, Word (DOCX) or text files. The assistant starts using them at once.
-- Read every conversation with its sources, and handle the hand-off tickets.
+- Read every conversation with the exact source behind each answer (document,
+  page and quote), and handle the hand-off tickets.
 - See an **"Unanswered questions"** list: what customers asked that the
   documents don't cover, so the owner knows which document to write next.
 - See and cancel bookings.
@@ -118,7 +119,7 @@ sequenceDiagram
   API->>API: check the JSON shape, then check each quote is really in its passage
   alt every quote is found
     API->>DB: save the answer and its sources
-    API-->>V: answer + source passage
+    API-->>V: the answer (its sources stay in the dashboard)
   else no grounded answer, even after one retry
     API->>DB: save it and open a hand-off ticket
     API-->>V: I'm not sure + contact form
@@ -137,6 +138,9 @@ sequenceDiagram
   from. If one doesn't, the model gets one retry with the reason. After that,
   the visitor gets "I'm not sure" and the owner gets a ticket, rather than an
   answer nobody can verify.
+- **Sources are for staff.** The checked quotes are saved with each answer and
+  shown in the dashboard. They're never sent to the patient's browser: patients
+  get a clean reply, not file names and quotes.
 - **Three languages.** The model answers in the patient's language, while its
   quotes stay word for word in the document's language, so the grounding check
   still works. The fixed replies ("I'm not sure…", "Choose a time below") come

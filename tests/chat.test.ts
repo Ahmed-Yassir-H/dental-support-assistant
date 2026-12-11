@@ -2,7 +2,7 @@
 // scripted chat model, checking exactly what ends up in the database.
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { loadHistory, saveTicketContact, sendMessage } from "@/lib/chat/service";
+import { forCustomer, loadHistory, saveTicketContact, sendMessage } from "@/lib/chat/service";
 import type { Db } from "@/lib/db";
 import { ingestDocument } from "@/lib/documents/ingest";
 import type { CompleteJson } from "@/lib/llm/chat";
@@ -58,6 +58,13 @@ describe("sendMessage", () => {
       ["assistant", "answered"],
     ]);
     expect(history[1].citations).toHaveLength(1);
+
+    // The customer's browser gets the answer but not the sources (those are for the dashboard).
+    const sent = forCustomer(result.reply);
+    expect(sent).toMatchObject({ outcome: "answered", content: "Whitening costs RM 1,200." });
+    expect(sent).not.toHaveProperty("citations");
+    expect(history.map(forCustomer).some((m) => "citations" in m)).toBe(false);
+    expect(history[1].citations).toHaveLength(1); // forCustomer doesn't change the original
   });
 
   it("opens a ticket when unsure, lists it as unanswered, and accepts contact details", async () => {

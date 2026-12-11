@@ -23,6 +23,16 @@ const OUTCOMES: Record<string, { label: string; colour: "teal" | "amber" | "zinc
   error: { label: "Error", colour: "red" },
 };
 
+/** Quotes grouped by document (and page), so a document is named once, not once per quote. */
+function groupSources(citations: { documentName: string; page: number | null; quote: string }[]) {
+  const groups = new Map<string, string[]>();
+  for (const c of citations) {
+    const where = c.page ? `${c.documentName}, page ${c.page}` : c.documentName;
+    groups.set(where, [...(groups.get(where) ?? []), c.quote]);
+  }
+  return [...groups].map(([where, quotes]) => ({ where, quotes }));
+}
+
 export default function ConversationPage({ params }: PageProps<"/admin/conversations/[id]">) {
   return (
     <>
@@ -59,11 +69,27 @@ async function Transcript({ params }: { params: Promise<{ id: string }> }) {
               {m.content}
             </div>
             {m.outcome && OUTCOMES[m.outcome] && <Badge colour={OUTCOMES[m.outcome].colour}>{OUTCOMES[m.outcome].label}</Badge>}
-            {m.citations.map((c) => (
-              <p key={c.position} className="text-xs text-zinc-600 dark:text-zinc-400">
-                Source: {c.documentName}
-                {c.page ? `, page ${c.page}` : ""}: <q className="italic">{c.quote}</q>
-              </p>
+            {groupSources(m.citations).map((g) => (
+              <div key={g.where} className="text-xs text-zinc-600 dark:text-zinc-400">
+                <p>
+                  Source: <span className="font-medium text-zinc-700 dark:text-zinc-300">{g.where}</span>
+                  {g.quotes.length === 1 && (
+                    <>
+                      {": "}
+                      <q className="italic">{g.quotes[0]}</q>
+                    </>
+                  )}
+                </p>
+                {g.quotes.length > 1 && (
+                  <ul className="mt-0.5 ml-4 list-disc">
+                    {g.quotes.map((q) => (
+                      <li key={q}>
+                        <q className="italic">{q}</q>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             ))}
             {m.ticket && <p className="text-xs text-zinc-500">{m.ticket.contactGiven ? "Contact details left" : "No contact details left"}</p>}
           </li>

@@ -21,7 +21,7 @@ function InfoCard({ icon, title, wide, children }: { icon: IconName; title: stri
 }
 
 const PROMISES = [
-  "Answers come only from the clinic's own documents, with the source shown",
+  "Every answer is checked against the clinic's own documents",
   "Not sure? It passes your question to our team instead of guessing",
   "Book a visit any time, day or night",
 ];

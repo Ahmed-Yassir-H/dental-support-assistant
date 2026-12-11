@@ -9,13 +9,11 @@ import { Turnstile, TURNSTILE_SITE_KEY } from "../turnstile";
 import { BookingForm, type BookingPrefill } from "./booking-form";
 import { ContactForm } from "./contact-form";
 
-type Citation = { position: number; documentName: string; page: number | null; quote: string };
 type Message = {
   id: number | string;
   role: "customer" | "assistant";
   content: string;
   outcome?: string | null;
-  citations?: Citation[];
   ticket?: { id: string; contactGiven: boolean } | null;
   booking?: BookingPrefill;
 };
@@ -181,19 +179,6 @@ export function ChatWindow() {
               <div className="whitespace-pre-wrap rounded-2xl rounded-bl-sm bg-zinc-100 px-4 py-2 text-sm dark:bg-zinc-900">
                 {m.content}
               </div>
-              {!!m.citations?.length && (
-                <ul aria-label="Sources" className="flex flex-col gap-1 pl-1">
-                  {m.citations.map((c) => (
-                    <li key={c.position} className="text-xs text-zinc-600 dark:text-zinc-400">
-                      <span className="font-medium text-zinc-700 dark:text-zinc-300">
-                        Source: {c.documentName}
-                        {c.page ? `, page ${c.page}` : ""}
-                      </span>
-                      <q className="mt-0.5 block border-l-2 border-teal-600 pl-2 italic">{c.quote}</q>
-                    </li>
-                  ))}
-                </ul>
-              )}
               {m.ticket &&
                 (m.ticket.contactGiven ? (
                   <p className="pl-1 text-xs text-teal-700 dark:text-teal-400">Thanks, our team will be in touch.</p>

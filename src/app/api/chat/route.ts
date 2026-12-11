@@ -8,7 +8,7 @@ import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { errorResponse } from "@/lib/api-errors";
 import { CONVERSATION_COOKIE, CONVERSATION_COOKIE_OPTIONS } from "@/lib/chat/cookie";
-import { ChatError, findConversation, loadHistory, sendMessage } from "@/lib/chat/service";
+import { ChatError, findConversation, forCustomer, loadHistory, sendMessage } from "@/lib/chat/service";
 import { getDb } from "@/lib/db";
 import { getJsonCompleter } from "@/lib/llm/chat";
 import { getEmbedder } from "@/lib/llm/embeddings";
@@ -69,7 +69,7 @@ export async function POST(request: Request) {
       { db, embed: getEmbedder(), completeJson: getJsonCompleter() },
     );
     if (result.isNew) cookieStore.set(CONVERSATION_COOKIE, result.conversationId, CONVERSATION_COOKIE_OPTIONS);
-    return Response.json({ reply: result.reply });
+    return Response.json({ reply: forCustomer(result.reply) });
   } catch (error) {
     return errorResponse(error);
   }
@@ -81,7 +81,7 @@ export async function GET() {
     const db = getDb();
     const conversationId = await findConversation(db, (await cookies()).get(CONVERSATION_COOKIE)?.value);
     const messages = conversationId ? await loadHistory(db, conversationId) : [];
-    return Response.json({ messages }, { headers: { "Cache-Control": "no-store" } });
+    return Response.json({ messages: messages.map(forCustomer) }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return errorResponse(error);
   }
