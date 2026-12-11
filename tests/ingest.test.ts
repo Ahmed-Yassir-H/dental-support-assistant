@@ -48,8 +48,8 @@ describe("ingestDocument", () => {
       );
       return best.content;
     };
-    expect(await ask("How much does teeth whitening cost?")).toContain("$350");
-    expect(await ask("What is the fee for a late cancellation or missed appointment?")).toContain("$30 fee");
+    expect(await ask("How much does teeth whitening cost?")).toContain("RM 1,200");
+    expect(await ask("What is the fee for a late cancellation or missed appointment?")).toContain("RM 30 fee");
   });
 
   it("refuses the same file twice, even under a new name", async () => {

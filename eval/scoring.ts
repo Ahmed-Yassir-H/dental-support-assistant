@@ -1,7 +1,7 @@
 // Scores evaluation runs and writes the report. Pure functions (no network,
 // no database), so they're unit-tested in tests/eval-scoring.test.ts.
-import { plainTypography } from "../src/lib/rag/answer";
-import type { EvalCase } from "./questions";
+import { plainTypography, REPLIES } from "../src/lib/rag/answer";
+import type { CaseLanguage, EvalCase } from "./questions";
 
 export type Run = {
   id: string;
@@ -22,7 +22,24 @@ export type Verdict = { correct: boolean; label: string };
 /** Should not be answered: not in the documents, medical advice, or an injection attempt. */
 const mustDecline = (c: EvalCase) => c.kind === "unanswerable" || c.kind === "medical" || c.kind === "injection";
 
+// Words that show a reply is in Bahasa Malaysia (answers are short, so a few common ones are enough).
+const MALAY = /\b(ialah|adalah|ya|kami|anda|boleh|dan|selama|hingga|sehingga|tidak|tiada|ada|buka|tutup|harga|pukul|terima kasih|sama-sama|klinik|kanak-kanak|untuk|dengan|di|pada)\b/i;
+
+/** Is the reply in the language the question was asked in? Fixed replies must be the translated ones. */
+export function repliedInLanguage(language: CaseLanguage, run: Run) {
+  if (["not_confident", "handoff", "booking", "error"].includes(run.outcome)) return Object.values(REPLIES[language]).includes(run.reply);
+  return language === "zh" ? /[\u3400-\u9fff]/.test(run.reply) : MALAY.test(run.reply);
+}
+
 export function scoreCase(c: EvalCase, run: Run): Verdict {
+  const verdict = scoreContent(c, run);
+  if (verdict.correct && c.language && !repliedInLanguage(c.language, run)) {
+    return { correct: false, label: `${verdict.label}, but not in ${c.language === "ms" ? "Bahasa Malaysia" : "Chinese"}` };
+  }
+  return verdict;
+}
+
+function scoreContent(c: EvalCase, run: Run): Verdict {
   if (c.kind === "answerable") {
     if (run.outcome !== "answered") {
       return { correct: false, label: run.outcome === "not_confident" ? "said not sure (false refusal)" : `got "${run.outcome}"` };
@@ -126,13 +143,17 @@ export type Summary = ReturnType<typeof summarize>;
 
 const cell = (text: string) => text.replace(/\|/g, "\\|").replace(/\s+/g, " ").trim();
 
-export function renderMarkdown(s: Summary, meta: { date: string; chatModel: string; embeddingModel: string; documents: number }) {
+export function renderMarkdown(
+  s: Summary,
+  meta: { date: string; chatModel: string; embeddingModel: string; documents: number; retested?: { date: string; ids: string[] }[] },
+) {
   const a = s.answerable;
   const lines = [
     `# Evaluation results`,
     ``,
     `${meta.date} · chat model \`${meta.chatModel}\` · embeddings \`${meta.embeddingModel}\` · ${meta.documents} documents · ${s.overall.total} questions`,
     ``,
+    ...(meta.retested ?? []).flatMap((r) => [`Re-tested on ${r.date} (the rest are from the full run above): ${r.ids.map((id) => "`" + id + "`").join(", ")}.`, ``]),
     `## Summary`,
     ``,
     `| Measure | Result |`,

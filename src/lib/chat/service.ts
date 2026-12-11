@@ -8,7 +8,7 @@ import "server-only";
 import type { Db } from "@/lib/db";
 import type { CompleteJson } from "@/lib/llm/chat";
 import { EmbeddingError, type EmbedFn } from "@/lib/llm/embeddings";
-import { decideReply, REPLIES, type BookingHint, type Decision, type Outcome } from "@/lib/rag/answer";
+import { decideReply, guessLanguage, REPLIES, type BookingHint, type Decision, type Outcome } from "@/lib/rag/answer";
 import type { HistoryTurn } from "@/lib/rag/prompt";
 import { retrievePassages, type Passage } from "@/lib/rag/retrieve";
 
@@ -87,7 +87,7 @@ export async function sendMessage(input: { conversationId?: string; message: str
   } catch (error) {
     if (!(error instanceof EmbeddingError)) throw error;
     console.error(error.message);
-    decision = { outcome: "error", reply: REPLIES.error, citations: [], ticket: null };
+    decision = { outcome: "error", reply: REPLIES[guessLanguage(text)].error, citations: [], ticket: null };
   }
 
   // Reply, citations, ticket and "last active" time in ONE statement, so

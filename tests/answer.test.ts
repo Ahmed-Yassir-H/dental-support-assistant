@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LlmError, type CompleteJson } from "@/lib/llm/chat";
-import { decideReply, quoteIsInPassage, REPLIES } from "@/lib/rag/answer";
+import { decideReply, guessLanguage, quoteIsInPassage, REPLIES } from "@/lib/rag/answer";
 import type { Passage } from "@/lib/rag/retrieve";
 
 const passages: Passage[] = [
@@ -20,8 +20,8 @@ function fakeModel(...replies: (object | Error)[]) {
   return { completeJson, prompts };
 }
 
-// Midday at the clinic on Thu 10 Dec 2026 (the prompt shows the clinic's local date).
-const TODAY = new Date("2026-12-10T17:00:00Z");
+// Midday at the clinic in Kuala Lumpur on Thu 10 Dec 2026 (the prompt shows the clinic's local date).
+const TODAY = new Date("2026-12-10T04:00:00Z");
 const ask = (completeJson: CompleteJson) =>
   decideReply({ message: "q", history: [], passages, completeJson, today: TODAY });
 
@@ -80,7 +80,7 @@ describe("decideReply", () => {
   it("says it isn't sure (and opens a ticket) if the answer is still ungrounded", async () => {
     const bad = { intent: "question", answerable: true, answer: "Yes, implants are $900.", citations: [{ passage: 3, quote: "implants $900" }] };
     const d = await ask(fakeModel(bad, bad).completeJson);
-    expect(d).toEqual({ outcome: "not_confident", reply: REPLIES.notConfident, citations: [], ticket: "not_confident" });
+    expect(d).toEqual({ outcome: "not_confident", reply: REPLIES.en.notConfident, citations: [], ticket: "not_confident" });
   });
 
   it("opens a ticket when the model says the passages don't answer it", async () => {
@@ -100,8 +100,8 @@ describe("decideReply", () => {
   });
 
   it("turns a booking request into a pre-filled form, keeping only usable hints", async () => {
-    const d = await ask(fakeModel({ intent: "booking", answerable: false, booking: { action: "new", service: "Professional cleaning", date: "2026-12-15" } }).completeJson);
-    expect(d).toMatchObject({ outcome: "booking", reply: REPLIES.booking, booking: { serviceId: "cleaning", date: "2026-12-15" } });
+    const d = await ask(fakeModel({ intent: "booking", answerable: false, booking: { action: "new", service: "Scaling and polishing", date: "2026-12-15" } }).completeJson);
+    expect(d).toMatchObject({ outcome: "booking", reply: REPLIES.en.booking, booking: { serviceId: "cleaning", date: "2026-12-15" } });
 
     const vague = await ask(fakeModel({ intent: "booking", answerable: false, booking: { action: "new", service: "laser tattoo", date: "2027-06-01" } }).completeJson);
     expect(vague.booking).toEqual({ serviceId: null, date: null }); // unknown service, date too far ahead
@@ -112,12 +112,36 @@ describe("decideReply", () => {
 
   it("passes requests to move or cancel an appointment to a person", async () => {
     const d = await ask(fakeModel({ intent: "booking", answerable: false, booking: { action: "change", service: null, date: null } }).completeJson);
-    expect(d).toMatchObject({ outcome: "handoff", reply: REPLIES.bookingChange, ticket: "requested_human" });
+    expect(d).toMatchObject({ outcome: "handoff", reply: REPLIES.en.bookingChange, ticket: "requested_human" });
   });
 
   it("falls back to a polite error when the model is unavailable", async () => {
     const d = await ask(fakeModel(new LlmError("down")).completeJson);
-    expect(d).toEqual({ outcome: "error", reply: REPLIES.error, citations: [], ticket: null });
+    expect(d).toEqual({ outcome: "error", reply: REPLIES.en.error, citations: [], ticket: null });
+  });
+
+  it("gives its fixed replies in the customer's language", async () => {
+    const malay = await ask(fakeModel({ intent: "question", language: "ms", answerable: false }).completeJson);
+    expect(malay).toMatchObject({ outcome: "not_confident", reply: REPLIES.ms.notConfident });
+    const chinese = await ask(fakeModel({ intent: "human", language: "zh", answerable: false }).completeJson);
+    expect(chinese.reply).toBe(REPLIES.zh.handoff);
+    // A missing or unknown language falls back to English.
+    expect((await ask(fakeModel({ intent: "booking", answerable: false }).completeJson)).reply).toBe(REPLIES.en.booking);
+    expect((await ask(fakeModel({ intent: "booking", language: "fr", answerable: false }).completeJson)).reply).toBe(REPLIES.en.booking);
+  });
+
+  it("guesses the language from the message when the model can't answer", async () => {
+    const d = await decideReply({ message: "Berapa harga scaling untuk anak saya?", history: [], passages, completeJson: fakeModel(new LlmError("down")).completeJson, today: TODAY });
+    expect(d.reply).toBe(REPLIES.ms.error);
+    expect(guessLanguage("洗牙多少钱？")).toBe("zh");
+    expect(guessLanguage("Klinik buka hari Ahad?")).toBe("ms");
+    expect(guessLanguage("how much for whitening ah")).toBe("en"); // one Malaysian-English particle isn't Malay
+    expect(guessLanguage("Do you have parking?")).toBe("en");
+  });
+
+  it("keeps Chinese replies Chinese even if the model labels the language wrongly", async () => {
+    const d = await decideReply({ message: "洗牙多少钱？", history: [], passages, completeJson: fakeModel({ intent: "question", language: "en", answerable: false }).completeJson, today: TODAY });
+    expect(d.reply).toBe(REPLIES.zh.notConfident);
   });
 
   it("tells the model today's date and treats passages as data, not instructions", async () => {

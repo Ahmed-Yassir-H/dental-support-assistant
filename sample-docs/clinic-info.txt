@@ -2,13 +2,13 @@ Demo Dental Clinic: clinic information
 
 About us
 
-Demo Dental Clinic is a family dental practice at 12 Example Street, Springfield. Our team is two dentists, Dr. Maya Chen and Dr. Omar Haddad, and one dental hygienist, Sara Lopez.
+Demo Dental Clinic is a family dental clinic at Lot 12, Jalan Contoh 3, Taman Contoh, 50000 Kuala Lumpur. Our team is three dentists, Dr. Nurul Aina Hassan, Dr. Daniel Lim and Dr. Kavitha Rajan, supported by two dental surgery assistants.
 
 Opening hours
 
-Monday to Friday: 8:00 am to 6:00 pm.
+Monday to Friday: 9:00 am to 6:00 pm.
 
-Saturday: 9:00 am to 1:00 pm.
+Saturday: 9:00 am to 5:00 pm.
 
 Sunday and public holidays: closed.
 
@@ -16,20 +16,24 @@ The last appointment of the day starts 30 minutes before closing time.
 
 Contact
 
-Phone: +1 555 0100. Email: hello@demo-dental.example.
+Phone and WhatsApp: 03-0000 0100. Email: hello@demo-dental.example.
 
-For urgent dental problems during opening hours, call us and we will try to see you the same day.
+For urgent dental problems during opening hours, call or WhatsApp us and we will try to see you the same day.
 
 Getting here
 
-Free parking is available behind the building, with 6 spaces. The number 14 bus stops on Example Street, a two-minute walk away.
+Patients get 2 hours of free parking in the basement car park. Bring your parking ticket to reception to have it validated.
+
+Taman Contoh MRT station is a 5-minute walk from the clinic.
 
 The clinic is on the ground floor, with step-free access and an accessible toilet.
 
+A surau (prayer room) is available on the first floor of the building.
+
 Languages
 
-Our team speaks English, Spanish and Arabic.
+Our team speaks Bahasa Malaysia, English, Mandarin, Cantonese and Tamil.
 
 Emergencies outside opening hours
 
-If you have severe swelling, bleeding that will not stop, or trouble breathing or swallowing, call emergency services (911) or go to the nearest hospital emergency department. For other urgent problems outside opening hours, leave a voicemail and we will call you back the next working morning.
+If you have severe swelling, bleeding that will not stop, or trouble breathing or swallowing, call 999 or go to the nearest hospital emergency department. For other urgent problems outside opening hours, send us a WhatsApp message and we will reply the next working morning.

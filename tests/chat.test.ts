@@ -35,7 +35,7 @@ const model = (reply: object): CompleteJson => (async () => ({ answer: "", citat
 describe("retrievePassages", () => {
   it("finds the passage by meaning and by exact keyword", async () => {
     const [best] = await retrievePassages("How much does teeth whitening cost?", { db, embed: fakeEmbed });
-    expect(best.content).toContain("$350");
+    expect(best.content).toContain("RM 1,200");
     const xray = await retrievePassages("x-rays", { db, embed: fakeEmbed });
     expect(xray.some((p) => p.content.includes("two X-rays"))).toBe(true);
     expect(keywordQuery("How much is it? How much!")).toBe("how | much | is | it");
@@ -46,11 +46,11 @@ describe("sendMessage", () => {
   it("starts a conversation and saves the answer with its citation", async () => {
     const result = await sendMessage(
       { message: "How much is whitening?" },
-      { db, embed: fakeEmbed, completeJson: modelThatQuotes("in one visit: $350", "Whitening costs $350.") },
+      { db, embed: fakeEmbed, completeJson: modelThatQuotes("in one visit: RM 1,200", "Whitening costs RM 1,200.") },
     );
     expect(result.isNew).toBe(true);
-    expect(result.reply).toMatchObject({ outcome: "answered", content: "Whitening costs $350.", ticket: null });
-    expect(result.reply.citations[0]).toMatchObject({ documentName: "services-and-prices.docx", quote: "in one visit: $350" });
+    expect(result.reply).toMatchObject({ outcome: "answered", content: "Whitening costs RM 1,200.", ticket: null });
+    expect(result.reply.citations[0]).toMatchObject({ documentName: "services-and-prices.docx", quote: "in one visit: RM 1,200" });
 
     const history = await loadHistory(db, result.conversationId);
     expect(history.map((m) => [m.role, m.outcome])).toEqual([

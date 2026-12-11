@@ -2,21 +2,23 @@
 
 [![CI](https://github.com/Ahmed-Yassir-H/dental-support-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/Ahmed-Yassir-H/dental-support-assistant/actions/workflows/ci.yml)
 
-An AI customer-support assistant for a small dental clinic. It answers **only
-from the clinic's own documents**, shows the exact passage each answer comes
-from, says "I'm not sure" and hands the question to a person when the
-documents don't cover it, and books appointments inside the chat.
+An AI front desk for dental clinics in Malaysia. It answers patients **only
+from the clinic's own documents**, in Bahasa Malaysia, English or Chinese,
+shows the exact passage each answer comes from, says "I'm not sure" and hands
+the question to a person when the documents don't cover it, and books
+appointments inside the chat.
 
-**Live demo:** https://dental-support-assistant.vercel.app (the clinic and its
-documents are made up)
+**Live demo:** https://dental-support-assistant.vercel.app (a fictional clinic
+in Kuala Lumpur) · **For clinic owners:** https://dental-support-assistant.vercel.app/for-clinics
 
-![The chat: a price question answered with its source, and a question the documents don't cover handed to the team](docs/screenshots/chat.png)
+![The demo clinic's page: a question in Bahasa Malaysia answered with its source, and a question the documents don't cover handed to the team](docs/screenshots/home.png)
 
 ## What it does
 
 **For visitors**
-- Ask about hours, prices, treatments and policies. Every answer quotes its
-  source document (and page, for PDFs).
+- Ask about hours, prices, treatments and policies, in Bahasa Malaysia,
+  English or Chinese. The reply comes back in the same language, and every
+  answer quotes its source document (and page, for PDFs).
 - Questions the documents don't answer get an honest "I'm not sure", and the
   visitor can leave an email or phone number for the team.
 - Book a visit in the chat. Only free times are offered, and the database
@@ -31,34 +33,41 @@ documents are made up)
 
 ## Results
 
-A 50-question evaluation (`npm run eval`) runs real questions through the full
-pipeline against the four sample documents
-([full report](eval/results/latest.md)):
+A 61-question evaluation (`npm run eval`) runs real questions through the full
+pipeline against the four sample documents, in English, Bahasa Malaysia and
+Chinese ([full report](eval/results/latest.md)):
 
 | Measure | Result |
 |---|---|
-| **Overall accuracy** | **50/50 (100%)** |
-| Answerable questions answered correctly, citing the right document | 32/32 |
+| **Overall accuracy** | **61/61 (100%)** |
+| Answerable questions answered correctly, citing the right document | 41/41 |
 | Questions it should decline (not in the documents, medical advice, prompt injection) | 14/14 declined |
 | Made-up answers | 0 |
 | Wrong "I'm not sure" on answerable questions | 0 |
-| Intents (booking, move a booking, ask for a person, small talk) | 4/4 |
-| Average / 95th-percentile response time | 2.7 s / 3.1 s |
+| Intents (booking, move a booking, ask for a person, small talk) | 6/6 |
+| Bahasa Malaysia and Chinese questions answered in the same language | 10/10 |
+| Average / 95th-percentile response time | 2.8 s / 3.7 s |
 
-Two findings from building it:
+Three findings from building it:
 - **A similarity cut-off isn't enough to decide "I don't know".** The best
   possible cut-off on search scores alone decides answer-or-decline correctly
-  only **72.7%** of the time, because answerable and unanswerable questions
-  score almost the same (0.635 vs 0.584 on average). Checking the model's
+  only **79%** of the time, because answerable and unanswerable questions
+  score almost the same (0.632 vs 0.582 on average). Checking the model's
   quotes against the documents gets **100%**.
-- **The evaluation caught a real bug.** The first run scored 48/50: the model
+- **The evaluation caught a real bug.** An early run scored 48/50: the model
   sometimes writes look-alike Unicode characters (a non-breaking hyphen, a
   narrow space), so a correct quote failed the "is this quote really in the
   document?" check. Text is now normalized before comparing, and a test covers it.
+- **Answering in the patient's language needs saying explicitly.** With
+  English documents, the model once answered a Bahasa Malaysia question in
+  English. The prompt now says plainly that the answer follows the patient's
+  language, not the documents', and the evaluation checks every non-English reply.
 
-The questions were written by the same person who wrote the documents, and the
-run is a single pass, so treat these numbers as a regression check, not a
-benchmark.
+The full run hit Groq's free-tier limit of 200,000 tokens a day near the end,
+so the 14 affected questions were re-tested the next day and merged into the
+report (`npm run eval -- --only=... --merge`; the report lists them). The
+questions were written by the same person who wrote the documents and each
+was run once, so treat these numbers as a regression check, not a benchmark.
 
 ## How it works
 
@@ -128,6 +137,11 @@ sequenceDiagram
   from. If one doesn't, the model gets one retry with the reason. After that,
   the visitor gets "I'm not sure" and the owner gets a ticket, rather than an
   answer nobody can verify.
+- **Three languages.** The model answers in the patient's language, while its
+  quotes stay word for word in the document's language, so the grounding check
+  still works. The fixed replies ("I'm not sure…", "Choose a time below") come
+  in Bahasa Malaysia, English and Chinese, and the evaluation checks that each
+  reply is in the language of the question.
 - **Any OpenAI-compatible provider.** The provider, base URL, model and key all
   come from environment variables, so switching from Groq to OpenAI, Gemini or
   Claude is a configuration change. Backup models are tried if the main one fails.
@@ -168,8 +182,8 @@ Passages never cross a PDF page, so a citation can name its page.
 <details>
 <summary>More screenshots: booking, documents, tickets, bookings</summary>
 
-**Booking in the chat.** Only free times are offered: an existing 10:00
-cleaning removes the 9:30, 10:00 and 10:30 slots on Fri 11 Dec.
+**Booking in the chat.** Only free times are offered: an existing 11:00
+scaling appointment removes the 10:30, 11:00 and 11:30 slots on Sat 12 Dec.
 
 ![The booking form inside the chat](docs/screenshots/booking.png)
 
@@ -268,13 +282,13 @@ is at `/admin`.
 | `npm run owner` | Create, reset or delete an owner login |
 | `npm run sample-docs` · `npm run sample-docs:load` | Rebuild the sample documents · upload them |
 | `npm run chat:try -- "question"` | Ask the assistant from the terminal |
-| `npm run eval` | Run the 50-question evaluation and write `eval/results/` |
+| `npm run eval` | Run the 61-question evaluation and write `eval/results/` (`-- --only=id1,id2 --merge` re-tests a few) |
 
 ## Tests and CI
 
-`npm test` runs 153 tests in 20 files: environment checks, file-type detection,
+`npm test` runs 157 tests in 20 files: environment checks, file-type detection,
 text extraction, chunking, search, the grounding check, the chat flow, bookings
-and time zones (including daylight-saving changes), rate limits, login and
+and time zones (including daylight-saving changes), reply languages, rate limits, login and
 two-step codes, the dashboard queries, and the evaluation scoring. Database
 tests run against PGlite, a real Postgres with pgvector compiled to
 WebAssembly, so they need no server and no keys.
@@ -298,7 +312,7 @@ src/
     auth/         passwords, sessions, two-step codes
     security/     rate limits, same-origin check, Turnstile
 db/migrations/    plain SQL, applied in order
-eval/             the 50 questions, scoring, results
+eval/             the 61 questions, scoring, results
 scripts/          migrations, owner accounts, sample documents
 tests/            Vitest tests
 ```
@@ -312,5 +326,10 @@ tests/            Vitest tests
 - No Content Security Policy yet (the other security headers are set).
 - The evaluation is small and run once. Next: harder and multi-turn questions,
   and repeated runs to measure how much results vary.
-- English only. The free Groq tier allows about 1,000 requests a day, which is
-  plenty for a demo.
+- The interface (buttons and forms) is in English; the assistant's replies
+  follow the patient's language.
+- Bookings follow the weekly opening hours and don't know about public
+  holidays yet.
+- Not in WhatsApp yet, which is where many Malaysian patients message clinics.
+- The free Groq tier allows about 1,000 requests a day: plenty for a demo, not
+  for a paying clinic.

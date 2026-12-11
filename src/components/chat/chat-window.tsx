@@ -20,7 +20,7 @@ type Message = {
   booking?: BookingPrefill;
 };
 
-const SUGGESTIONS = ["What are your opening hours?", "How much is teeth whitening?", "Do you see children?"];
+const SUGGESTIONS = ["What are your opening hours?", "Berapa harga scaling?", "Do you accept DuitNow QR?", "孩子几岁可以看牙？"];
 const MAX_CHARS = 1000;
 
 export function ChatWindow() {
@@ -116,9 +116,18 @@ export function ChatWindow() {
     setMessages((m) => m.map((msg) => (msg.ticket?.id === ticketId ? { ...msg, ticket: { id: ticketId, contactGiven: true } } : msg)));
 
   return (
-    <section aria-label="Chat with our assistant" className="flex flex-col overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800">
+    <section aria-label="Chat with our assistant" className="flex flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
       <div className="flex items-center justify-between gap-2 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
-        <h2 className="whitespace-nowrap font-medium">Ask our assistant</h2>
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal-700 text-sm font-semibold text-white" aria-hidden="true">
+            AI
+            <span className="absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full border-2 border-white bg-emerald-500 dark:border-zinc-950" />
+          </span>
+          <div className="min-w-0 leading-tight">
+            <h2 className="truncate font-medium">Ask our assistant</h2>
+            <p className="truncate text-xs text-zinc-500">Replies in seconds, day or night</p>
+          </div>
+        </div>
         <div className="flex items-center gap-3">
           {messages.length > 0 && (
             <button
@@ -140,11 +149,12 @@ export function ChatWindow() {
         </div>
       </div>
 
-      <div ref={listRef} role="log" aria-live="polite" className="flex h-[26rem] flex-col gap-4 overflow-y-auto px-4 py-4">
+      <div ref={listRef} role="log" aria-live="polite" className="flex h-[28rem] flex-col gap-4 overflow-y-auto px-4 py-4 lg:h-[32rem]">
         {messages.length === 0 && bookingAt === null && (
           <div className="m-auto flex max-w-sm flex-col items-center gap-3 text-center">
             <p className="text-sm text-zinc-600 dark:text-zinc-400">
-              Ask about opening hours, treatments, prices or policies. Answers come only from the clinic&apos;s documents.
+              Ask about opening hours, treatments, prices or policies, in English, Bahasa Malaysia or <span className="whitespace-nowrap">中文</span>. Answers come only
+              from the clinic&apos;s documents.
             </p>
             <div className="flex flex-wrap justify-center gap-2">
               {SUGGESTIONS.map((s) => (
@@ -237,7 +247,7 @@ export function ChatWindow() {
           </button>
         </div>
         <p className="text-xs text-zinc-500">
-          Not medical advice. In an emergency, call 911. Please don&apos;t share medical details here.
+          Not medical advice. In an emergency, call 999. Please don&apos;t share medical details here.
         </p>
       </form>
     </section>

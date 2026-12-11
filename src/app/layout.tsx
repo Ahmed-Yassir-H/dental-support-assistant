@@ -13,9 +13,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Demo Dental Clinic · Support Assistant",
+  title: { default: "Demo Dental Clinic, Kuala Lumpur · AI assistant demo", template: "%s · Dental Support Assistant" },
   description:
-    "AI support assistant that answers only from the clinic's documents, cites its sources and hands off to staff when unsure.",
+    "An AI front desk for dental clinics in Malaysia: answers patients in Bahasa Malaysia, English and Chinese from the clinic's own documents, books appointments, and hands off to staff when unsure.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

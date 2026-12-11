@@ -18,20 +18,60 @@ import { addDays, isIsoDate, localDate } from "@/lib/time";
 import { systemPrompt, userPrompt, type HistoryTurn } from "./prompt";
 import type { Passage } from "./retrieve";
 
-export const REPLIES = {
-  notConfident:
-    "I'm not sure about that, and I'd rather not guess. I've passed your question to our team. Leave your email or phone number below and they'll get back to you.",
-  handoff:
-    "Of course. I've let our team know you'd like to talk to someone. Leave your email or phone number below and they'll contact you.",
-  booking: "Happy to help you book. Choose a service and a time below.",
-  bookingChange:
-    "Our team can move or cancel your appointment. I've passed your request on. Leave your email or phone number below and they'll contact you.",
-  smalltalk: "Hello! I can answer questions about our treatments, prices, opening hours and policies.",
-  error: "Sorry, I'm having trouble answering right now. Please try again in a minute.",
+/** Languages the fixed replies come in. The model answers questions in any language. */
+export type Lang = "en" | "ms" | "zh";
+
+export const REPLIES: Record<Lang, Record<"notConfident" | "handoff" | "booking" | "bookingChange" | "smalltalk" | "error", string>> = {
+  en: {
+    notConfident:
+      "I'm not sure about that, and I'd rather not guess. I've passed your question to our team. Leave your email or phone number below and they'll get back to you.",
+    handoff:
+      "Of course. I've let our team know you'd like to talk to someone. Leave your email or phone number below and they'll contact you.",
+    booking: "Happy to help you book. Choose a service and a time below.",
+    bookingChange:
+      "Our team can move or cancel your appointment. I've passed your request on. Leave your email or phone number below and they'll contact you.",
+    smalltalk: "Hello! I can answer questions about our treatments, prices, opening hours and policies.",
+    error: "Sorry, I'm having trouble answering right now. Please try again in a minute.",
+  },
+  ms: {
+    notConfident:
+      "Maaf, saya tidak pasti tentang perkara itu dan saya tidak mahu meneka. Soalan anda telah dihantar kepada pasukan kami. Tinggalkan e-mel atau nombor telefon anda di bawah dan mereka akan menghubungi anda.",
+    handoff:
+      "Baiklah. Saya telah memaklumkan pasukan kami bahawa anda ingin bercakap dengan seseorang. Tinggalkan e-mel atau nombor telefon anda di bawah dan mereka akan menghubungi anda.",
+    booking: "Dengan senang hati. Pilih rawatan dan masa di bawah.",
+    bookingChange:
+      "Pasukan kami boleh menukar atau membatalkan temujanji anda. Permintaan anda telah dihantar. Tinggalkan e-mel atau nombor telefon anda di bawah dan mereka akan menghubungi anda.",
+    smalltalk: "Hai! Saya boleh menjawab soalan tentang rawatan, harga, waktu operasi dan polisi klinik kami.",
+    error: "Maaf, saya menghadapi masalah untuk menjawab sekarang. Sila cuba lagi sebentar lagi.",
+  },
+  zh: {
+    notConfident: "抱歉，这个问题我不太确定，我不想乱猜。我已经把您的问题转交给我们的团队。请在下面留下您的电邮或电话号码，他们会尽快联系您。",
+    handoff: "好的。我已经通知我们的团队您想和工作人员沟通。请在下面留下您的电邮或电话号码，他们会联系您。",
+    booking: "很乐意为您预约。请在下面选择治疗项目和时间。",
+    bookingChange: "我们的团队可以帮您更改或取消预约。我已经转达您的请求。请在下面留下您的电邮或电话号码，他们会联系您。",
+    smalltalk: "您好！我可以回答关于我们的治疗项目、价格、营业时间和诊所规定的问题。",
+    error: "抱歉，我现在无法回答。请稍后再试。",
+  },
 };
+
+// Common Malay words in short questions ("berapa harga scaling?", "buka hari Ahad?").
+const MALAY_WORDS =
+  /\b(berapa|harga|boleh|saya|anda|awak|ada|tak|tidak|nak|mahu|hendak|buka|tutup|hari|esok|untuk|dengan|klinik|gigi|temujanji|rawatan|bayar|kanak-kanak|anak|bila|mana|pukul|minggu|terima kasih|apa|ke|kah)\b/gi;
+
+/**
+ * A best guess at the customer's language, used only when the model's own
+ * answer isn't available (the model call failed). Chinese characters decide
+ * on their own; Malay needs at least two common Malay words.
+ */
+export function guessLanguage(text: string): Lang {
+  if (/[\u3400-\u9fff]/.test(text)) return "zh";
+  return (text.match(MALAY_WORDS)?.length ?? 0) >= 2 ? "ms" : "en";
+}
 
 export const ModelReply = z.object({
   intent: z.enum(["question", "booking", "human", "smalltalk"]),
+  // Which language the fixed replies should use. Anything else falls back to English.
+  language: z.enum(["en", "ms", "zh"]).catch("en"),
   answerable: z.boolean(),
   answer: z.string().max(3000).default(""),
   citations: z.array(z.object({ passage: z.number().int(), quote: z.string().max(600) })).max(8).default([]),
@@ -131,6 +171,7 @@ export async function decideReply(input: {
     { role: "user", content: userPrompt(input.passages, input.history, input.message) },
   ];
 
+  let lang = guessLanguage(input.message);
   for (let attempt = 0; attempt < 2; attempt++) {
     let reply: ModelReply;
     try {
@@ -138,30 +179,33 @@ export async function decideReply(input: {
     } catch (error) {
       if (error instanceof LlmError) {
         console.error(error.message);
-        return { outcome: "error", reply: REPLIES.error, citations: [], ticket: null };
+        return { outcome: "error", reply: REPLIES[lang].error, citations: [], ticket: null };
       }
       throw error;
     }
+    // Chinese characters are unambiguous; otherwise trust the model, which reads
+    // mixed Malay-English better. An unknown language keeps the guess.
+    if (lang !== "zh" && reply.language in REPLIES) lang = reply.language;
 
     switch (reply.intent) {
       case "smalltalk": {
         const text = plainTypography(reply.answer).trim();
-        return { outcome: "smalltalk", reply: text && text.length <= 300 ? text : REPLIES.smalltalk, citations: [], ticket: null };
+        return { outcome: "smalltalk", reply: text && text.length <= 300 ? text : REPLIES[lang].smalltalk, citations: [], ticket: null };
       }
       case "booking":
         // Moving or cancelling needs a person (we'd have to check who they are).
         if (reply.booking?.action === "change") {
-          return { outcome: "handoff", reply: REPLIES.bookingChange, citations: [], ticket: "requested_human" };
+          return { outcome: "handoff", reply: REPLIES[lang].bookingChange, citations: [], ticket: "requested_human" };
         }
         return {
           outcome: "booking",
-          reply: REPLIES.booking,
+          reply: REPLIES[lang].booking,
           citations: [],
           ticket: null,
           booking: bookingHint(reply.booking, input.today ?? new Date()),
         };
       case "human":
-        return { outcome: "handoff", reply: REPLIES.handoff, citations: [], ticket: "requested_human" };
+        return { outcome: "handoff", reply: REPLIES[lang].handoff, citations: [], ticket: "requested_human" };
     }
 
     if (!reply.answerable) break;
@@ -177,5 +221,5 @@ export async function decideReply(input: {
       },
     );
   }
-  return { outcome: "not_confident", reply: REPLIES.notConfident, citations: [], ticket: "not_confident" };
+  return { outcome: "not_confident", reply: REPLIES[lang].notConfident, citations: [], ticket: "not_confident" };
 }
