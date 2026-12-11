@@ -14,6 +14,14 @@ import unansweredShot from "../../../docs/screenshots/dashboard-unanswered.png";
 
 export const metadata: Metadata = {
   title: "For dental clinics",
+  openGraph: {
+    type: "website",
+    siteName: "Dental Support Assistant",
+    url: "/for-clinics",
+    title: "Dental Support Assistant: your clinic's front desk, open 24/7",
+    description:
+      "An AI assistant for dental clinics in Malaysia. Answers patients 24/7 in Bahasa Malaysia, English and Chinese, books appointments, and passes anything unsure to your staff. Free 30 day pilot for founding clinics.",
+  },
   description:
     "An AI front desk for dental clinics in Malaysia. Answers patients 24/7 in Bahasa Malaysia, English and Chinese from your own price list and policies, books appointments, and hands anything it isn't sure about to your staff.",
 };
